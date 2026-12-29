@@ -40,7 +40,7 @@
         /* Rulla on oikealla alhaalla, jotta oikean käden peukalo yltää siihen. */
         #controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
         #readout { flex: 1; min-width: 0; text-align: left; }
-        #time { font-size: 52px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+        #time { font-size: clamp(36px, 10vw, 46px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 
         #housing {
             position: relative;
@@ -292,7 +292,7 @@
         }
 
         function clock(date) {
-            return `${date.getHours()}.${String(date.getMinutes()).padStart(2, '0')}`;
+            return timeText(date.getHours() * 60 + date.getMinutes());
         }
 
         function update() {
@@ -303,7 +303,7 @@
             setText('setting', `Aseta ajastin kohtaan ${hours % DIAL_HOURS}`);
             setText('heating', hours > HEATING_HOURS
                 ? `Lämmittää noin klo ${clock(heatingStart)}–${clock(departure)}`
-                : `Lämmitys alkaa heti ja ehtii kestää ${Math.ceil((departure - now) / 60000)} min`);
+                : `Lämmitys alkaa heti, kesto ${Math.ceil((departure - now) / 60000)} min`);
             byId('knob').setAttribute('transform', `rotate(${angle(hours)})`);
             showWeather(heatingStart > now ? heatingStart : now, departure);
         }
@@ -395,7 +395,7 @@
         }
 
         function timeText(minutes) {
-            return `${Math.floor(minutes / 60)}.${String(minutes % 60).padStart(2, '0')}`;
+            return [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':');
         }
 
         // Ajat toistuvat vierityspinnassa monta kertaa, jotta rullaa voi pyörittää keskiyön yli.
