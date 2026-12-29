@@ -1,0 +1,17 @@
+{
+    "id": "/departureTimeCalculator.html",
+    "name": "Lähtöaikalaskuri",
+    "short_name": "Lähtöaika",
+    "description": "Kertoo, mihin kohtaan auton lämmityksen ajastin asetetaan.",
+    "lang": "fi",
+    "start_url": "/departureTimeCalculator.html",
+    "scope": "/departureTimeCalculator.html",
+    "display": "standalone",
+    "background_color": "#5f929b",
+    "theme_color": "#5f929b",
+    "icons": [
+        { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}
