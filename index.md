@@ -4,7 +4,7 @@ Kertoo, mihin kohtaan auton lämmityksen ajastin asetetaan, jotta auto on lämmi
 
 [Avaa laskuri](/departureTimeCalculator.html)
 
-Laskuri voi myös tarkistaa, onko ennen lähtöä pakkasta. Silloin puhelimen sijainti lähetetään noin kilometrin tarkkuudella sääpalvelu [Open-Meteoon](https://open-meteo.com/). Sijaintia ei tallenneta laskuriin.
+Laskuri tarkistaa aina avattaessa, onko ennen lähtöä pakkasta. Sitä varten puhelimen sijainti lähetetään noin kilometrin tarkkuudella sääpalvelu [Open-Meteoon](https://open-meteo.com/). Sijaintia ei tallenneta laskuriin.
 
 ### Asennus iPhoneen
 

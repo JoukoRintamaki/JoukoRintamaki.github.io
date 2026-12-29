@@ -118,7 +118,7 @@
         #setting { font-size: 22px; font-weight: 700; line-height: 1.2; }
         #heating { margin-top: 6px; }
 
-        /* Pakkastarkistus: painike, jonka teksti kertoo tuloksen */
+        /* Pakkastarkistuksen tulos; napautus hakee sään uudelleen */
         #weather {
             width: 100%;
             height: 48px;
@@ -310,9 +310,10 @@
 
         // Pakkastarkistus: auton oletetaan olevan samassa paikassa kuin puhelin.
         const FORECAST_MAX_AGE = HOUR / 2;
-        const ASK_WEATHER = 'Tarkista, onko pakkasta';
+        const RETRY_DELAY = 60 * 1000; // ettei epäonnistunut haku tai lupakysely toistu heti
         let forecast = null; // { fetched, hours: [{ time, temperature }] }
-        let weatherMessage = ASK_WEATHER;
+        let weatherMessage = 'Haetaan säätä…';
+        let lastAttempt = 0;
         let weatherLoading = false;
 
         // Kylmin ennustettu lämpötila aikavälillä asteen kymmenesosina, tai null jos ennuste ei kata sitä.
@@ -366,18 +367,17 @@
         async function checkWeather() {
             if (weatherLoading) return;
             weatherLoading = true;
+            lastAttempt = Date.now();
             weatherMessage = 'Haetaan säätä…';
             forecast = null; // vanha ennuste voi olla eri paikasta
             update();
             let result = 'Säätä ei saatu. Yritä uudelleen';
             try {
                 const { coords } = await currentPosition();
-                save('weather', 'on'); // tästä lähtien sää haetaan itsestään
                 forecast = await fetchForecast(coords);
             } catch (error) {
                 console.warn('Sään haku epäonnistui:', error);
-                if (error.code === 1) { // käyttäjä ei antanut lupaa: ei kysytä itsestään uudelleen
-                    save('weather', 'off');
+                if (error.code === 1) {
                     result = 'Sijaintilupa puuttuu. Yritä uudelleen';
                 } else if (error.code) {
                     result = 'Sijaintia ei saatu. Yritä uudelleen';
@@ -390,8 +390,8 @@
         }
 
         function refreshWeather() {
-            const old = !forecast || Date.now() - forecast.fetched > FORECAST_MAX_AGE;
-            if (load('weather') === 'on' && document.visibilityState === 'visible' && old) checkWeather();
+            const due = Date.now() - (forecast ? forecast.fetched + FORECAST_MAX_AGE : lastAttempt + RETRY_DELAY) > 0;
+            if (due && document.visibilityState === 'visible') checkWeather();
         }
 
         function timeText(minutes) {
@@ -488,6 +488,7 @@
             refreshWeather();
         });
         window.addEventListener('pageshow', update);
+        window.addEventListener('online', () => { if (!forecast) checkWeather(); });
         setInterval(update, 10000);
 
         buildWheel();
