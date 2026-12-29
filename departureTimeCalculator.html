@@ -17,8 +17,9 @@
         body {
             margin: 0;
             min-height: 100dvh;
-            padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-                max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+            --top: max(16px, env(safe-area-inset-top));
+            --bottom: max(16px, env(safe-area-inset-bottom));
+            padding: var(--top) max(16px, env(safe-area-inset-right)) var(--bottom) max(16px, env(safe-area-inset-left));
             background: #5f929b;
             color: #fff;
             font: 17px/1.5 system-ui, sans-serif;
@@ -117,9 +118,16 @@
         #setting { font-size: 22px; font-weight: 700; line-height: 1.2; }
         #heating { margin-top: 6px; }
 
-        svg { display: block; width: 100%; max-width: 320px; margin: 12px auto; }
+        svg {
+            display: block;
+            width: 100%;
+            max-width: 320px;
+            /* Kellotaulu kutistuu, jotta rulla mahtuu näytölle. 408px = kortin muu sisältö */
+            max-height: max(160px, 100dvh - var(--top) - var(--bottom) - 408px);
+            margin: 12px auto;
+        }
         svg text { fill: #fff; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
-        svg .caption { font-size: 10px; dominant-baseline: auto; }
+        svg .caption { font-size: 11px; dominant-baseline: auto; }
         .tick { stroke: #dbe7ea; stroke-width: 2; }
         .tick.main { stroke-width: 4; }
         .heat { fill: none; stroke: #ffc857; stroke-width: 9; }
@@ -130,7 +138,22 @@
         @media (max-width: 600px) {
             body { display: flex; }
             main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
-            svg { max-height: min(40dvh, 100dvh - 440px); }
+        }
+
+        /* Puhelin vaakasuunnassa: kellotaulu vasemmalle, rulla oikealle */
+        @media (orientation: landscape) and (max-height: 560px) {
+            main {
+                display: grid;
+                grid-template: "dial result" auto "dial controls" 1fr / 1fr 1fr;
+                align-items: center;
+                gap: 4px 24px;
+                max-width: 760px;
+                padding: 12px 20px;
+            }
+            h1 { display: none; }
+            #result { grid-area: result; }
+            #controls { grid-area: controls; }
+            svg { grid-area: dial; max-height: calc(100dvh - var(--top) - var(--bottom) - 24px); margin: 0 auto; }
         }
     </style>
 </head>
@@ -139,8 +162,8 @@
     <main>
         <h1>Lähtöaikalaskuri</h1>
 
-        <div id="result" aria-live="polite">
-            <p id="setting"></p>
+        <div id="result">
+            <p id="setting" aria-live="polite"></p>
             <p id="heating"></p>
         </div>
 
@@ -212,7 +235,9 @@
 
         // Pyöristys ylöspäin: lämmitys ei saa loppua ennen lähtöä. Se saa jatkua lähdön yli,
         // koska auto ei ole silloin enää kiinni.
-        const hoursToSet = hoursLeft => Math.ceil(hoursLeft);
+        function hoursToSet(hoursLeft) {
+            return Math.ceil(hoursLeft);
+        }
 
         // Laitteen taulussa luvut kasvavat vastapäivään.
         const angle = hours => -hours * 360 / DIAL_HOURS;
@@ -296,7 +321,11 @@
         }
 
         function turnWheel(rows) {
-            wheel.scrollTo({ top: (Math.round(wheel.scrollTop / ROW_HEIGHT) + rows) * ROW_HEIGHT, behavior: 'smooth' });
+            const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            wheel.scrollTo({
+                top: (Math.round(wheel.scrollTop / ROW_HEIGHT) + rows) * ROW_HEIGHT,
+                behavior: reducedMotion ? 'instant' : 'smooth'
+            });
         }
 
         const saved = Number(load('departureMinutes') ?? NaN);
@@ -335,8 +364,8 @@
         wheel.addEventListener('click', event => {
             const box = wheel.getBoundingClientRect();
             const offset = (event.clientY - box.top - box.height / 2) / RADIUS;
-            const angle = Math.asin(Math.max(-1, Math.min(1, offset))) * 180 / Math.PI;
-            const rows = Math.round(angle / FACE_ANGLE);
+            const tapAngle = Math.asin(Math.max(-1, Math.min(1, offset))) * 180 / Math.PI;
+            const rows = Math.round(tapAngle / FACE_ANGLE);
             if (rows) turnWheel(rows);
         });
         wheel.addEventListener('keydown', event => {
