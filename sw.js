@@ -2,7 +2,8 @@
 // seuraavaa avausta varten.
 const CACHE = 'lahtoaikalaskuri';
 const FILES = [
-    '/departureTimeCalculator.html',
+    '/autolammitys.html',
+    '/departureTimeCalculator.html', // ohjaa vanhasta osoitteesta uuteen
     '/manifest.webmanifest',
     '/icons/icon-180.png',
     '/icons/icon-192.png',

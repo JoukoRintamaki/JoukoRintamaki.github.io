@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="fi">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Autolämmityksen laskuri</title>
+    <meta name="description" content="Kertoo, mihin kohtaan auton lämmityksen ajastin asetetaan.">
+    <meta name="theme-color" content="#5f929b">
+    <meta name="apple-mobile-web-app-title" content="Autolämmitys">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            --top: max(16px, env(safe-area-inset-top));
+            --bottom: max(16px, env(safe-area-inset-bottom));
+            padding: var(--top) max(16px, env(safe-area-inset-right)) var(--bottom) max(16px, env(safe-area-inset-left));
+            background: #5f929b;
+            color: #fff;
+            font: 17px/1.5 system-ui, sans-serif;
+        }
+
+        main {
+            max-width: 420px;
+            margin: 0 auto;
+            padding: 20px;
+            border-radius: 16px;
+            background: #22363f;
+            text-align: center;
+        }
+
+        h1 { margin: 0 0 10px; font-size: 20px; line-height: 1.2; }
+        p { margin: 0; }
+
+        /* Rulla on oikealla alhaalla, jotta oikean käden peukalo yltää siihen. */
+        #controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+        #readout { flex: 1; min-width: 0; text-align: left; }
+        #time { font-size: clamp(36px, 10vw, 46px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+        #housing {
+            position: relative;
+            flex: none;
+            width: 168px;
+            height: 236px;
+            padding: 10px;
+            border-radius: 22px;
+            background: linear-gradient(#0a1114, #16252b);
+            box-shadow: inset 0 3px 8px #000, 0 1px 0 #4a6570;
+        }
+
+        #window { position: relative; height: 100%; overflow: hidden; border-radius: 14px; perspective: 900px; }
+        #drum { position: absolute; inset: 0; transform-style: preserve-3d; }
+
+        .face {
+            position: absolute;
+            top: calc(50% - 24.5px);
+            left: 0;
+            width: 100%;
+            height: 49px;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            /* Kumipyällys reunoilla, vaalea numeronauha keskellä */
+            background:
+                linear-gradient(90deg, transparent 26px, #101a1e 26px, #f4f1e8 28px, #f4f1e8 calc(100% - 28px), #101a1e calc(100% - 26px), transparent calc(100% - 26px)),
+                repeating-linear-gradient(#6d8189 0 2px, #3b4d55 2px 5px, #18242a 5px 8px);
+            color: #14232a;
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 49px;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Valo ja varjo tekevät rullasta pyöreän. */
+        #shade {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(rgb(5 10 12 / .92), rgb(5 10 12 / .45) 22%, transparent 40%, rgb(255 255 255 / .12) 47%, transparent 58%, rgb(5 10 12 / .5) 78%, rgb(5 10 12 / .95));
+        }
+
+        /* Osoittimet valitun ajan kohdalla */
+        #housing::before, #housing::after {
+            content: "";
+            position: absolute;
+            z-index: 1;
+            top: calc(50% - 9px);
+            border: 9px solid transparent;
+            pointer-events: none;
+        }
+        #housing::before { left: 4px; border-left: 14px solid #ffc857; border-right: 0; }
+        #housing::after { right: 4px; border-right: 14px solid #ffc857; border-left: 0; }
+
+        /* Näkymätön vierityspinta rullan päällä antaa puhelimen oman vauhdin ja pysähtymisen. */
+        #wheel {
+            position: absolute;
+            inset: 0;
+            padding: 94px 0;
+            border-radius: 22px;
+            overflow-y: scroll;
+            overscroll-behavior: contain;
+            scroll-snap-type: y mandatory;
+            scrollbar-width: none;
+            cursor: ns-resize;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #wheel::-webkit-scrollbar { display: none; }
+        #wheel div { height: 48px; scroll-snap-align: center; }
+
+        :focus-visible { outline: 3px solid #ffc857; outline-offset: 3px; }
+
+        #result { margin: 0; }
+        #setting { font-size: 22px; font-weight: 700; line-height: 1.2; }
+        #heating { margin-top: 6px; }
+
+        /* Pakkastarkistuksen tulos; napautus hakee sään uudelleen */
+        #weather {
+            width: 100%;
+            height: 48px;
+            margin-top: 10px;
+            padding: 4px 12px;
+            border: 1px solid #5f7d88;
+            border-radius: 10px;
+            background: transparent;
+            color: #fff;
+            font: 15px/1.25 system-ui, sans-serif;
+            cursor: pointer;
+        }
+        #weather.mild { border-color: #ffc857; background: #ffc857; color: #14232a; font-weight: 700; }
+        #source { margin-top: 12px; font-size: 13px; }
+        #source a { color: #b9d3da; }
+
+        svg {
+            display: block;
+            width: 100%;
+            max-width: 320px;
+            /* Kellotaulu kutistuu, jotta rulla mahtuu näytölle. 466px = kortin muu sisältö */
+            max-height: max(140px, 100dvh - var(--top) - var(--bottom) - 466px);
+            margin: 12px auto;
+        }
+        svg text { fill: #fff; font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+        svg .caption { font-size: 11px; dominant-baseline: auto; }
+        .tick { stroke: #dbe7ea; stroke-width: 2; }
+        .tick.main { stroke-width: 4; }
+        .heat { fill: none; stroke: #ffc857; stroke-width: 9; }
+        .turn { fill: none; stroke: #dbe7ea; stroke-width: 5; }
+        .pointer { fill: #ffc857; }
+
+        /* Puhelimessa kortti täyttää näytön, jolloin rulla asettuu alareunaan. */
+        @media (max-width: 600px) {
+            body { display: flex; }
+            main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+        }
+
+        /* Puhelin vaakasuunnassa: kellotaulu vasemmalle, rulla oikealle */
+        @media (orientation: landscape) and (max-height: 560px) {
+            main {
+                display: grid;
+                grid-template: "dial result" auto "dial controls" 1fr "weather controls" auto / 1fr 1fr;
+                align-items: center;
+                gap: 4px 24px;
+                max-width: 760px;
+                padding: 12px 20px;
+            }
+            h1 { display: none; }
+            #result { grid-area: result; }
+            #controls { grid-area: controls; }
+            svg { grid-area: dial; max-height: calc(100dvh - var(--top) - var(--bottom) - 76px); margin: 0 auto; }
+            #weather { grid-area: weather; margin: 0; }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Autolämmityksen laskuri</h1>
+
+        <div id="result">
+            <p id="setting" aria-live="polite"></p>
+            <p id="heating"></p>
+        </div>
+
+        <button id="weather" type="button" aria-live="polite"></button>
+
+        <svg viewBox="-150 -150 300 300" aria-hidden="true">
+            <defs>
+                <path id="captionPath" d="M -119 0 A 119 119 0 0 1 119 0" />
+            </defs>
+            <path id="heatArc" class="heat" />
+            <g id="scale"></g>
+            <path id="turnArc" class="turn" />
+            <path id="turnHead" d="M -8 -5 L 8 -5 L 0 9 Z" fill="#dbe7ea" />
+            <text class="caption"><textPath href="#captionPath" startOffset="41.7%">Lämmitys</textPath></text>
+            <text class="caption"><textPath href="#captionPath" startOffset="62%">Odotusaika</textPath></text>
+            <circle r="80" fill="#0b1215" />
+            <g id="knob">
+                <rect x="-17" y="-76" width="34" height="152" rx="12" fill="#25343b" />
+                <path class="pointer" d="M 0 -78 L 13 -44 L -13 -44 Z" />
+            </g>
+        </svg>
+
+        <div id="controls">
+            <div id="readout">
+                <p id="wheelLabel">Lähtöaika</p>
+                <p id="time"></p>
+                <p id="source">Sää: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></p>
+            </div>
+            <div id="housing">
+                <div id="window" aria-hidden="true">
+                    <div id="drum"></div>
+                    <div id="shade"></div>
+                </div>
+                <div id="wheel" role="spinbutton" tabindex="0" aria-labelledby="wheelLabel"
+                    aria-valuemin="0" aria-valuemax="1380"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const HEATING_HOURS = 2;
+        const DIAL_HOURS = 24;
+        const HOUR = 60 * 60 * 1000;
+        const STEP_MINUTES = 60;
+        const TIMES = 24 * 60 / STEP_MINUTES;
+        const ROW_HEIGHT = 48; // sama kuin tyyleissä
+        const LAPS = 21; // pariton: keskimmäiseltä kierrokselta on yhtä pitkä matka molempiin päihin
+        const FACES = 9; // puolikkaan rullan peittävät pinnat
+        const FACE_ANGLE = 24;
+        const RADIUS = ROW_HEIGHT / 2 / Math.tan(FACE_ANGLE / 2 * Math.PI / 180);
+
+        const byId = id => document.getElementById(id);
+        const wheel = byId('wheel');
+        let departureMinutes = 7 * 60;
+
+        // Selain voi estää tallennuksen; laskuri toimii silloinkin.
+        function load(key) {
+            try { return localStorage.getItem(key); } catch { return null; }
+        }
+        function save(key, value) {
+            try { localStorage.setItem(key, value); } catch { }
+        }
+
+        function nextDeparture(minutes, now) {
+            const departure = new Date(now);
+            departure.setHours(0, minutes, 0, 0);
+            if (departure <= now) {
+                departure.setDate(departure.getDate() + 1);
+            }
+            return departure;
+        }
+
+        // Pyöristys ylöspäin: lämmitys ei saa loppua ennen lähtöä. Se saa jatkua lähdön yli,
+        // koska auto ei ole silloin enää kiinni.
+        function hoursToSet(hoursLeft) {
+            return Math.ceil(hoursLeft);
+        }
+
+        // Laitteen taulussa luvut kasvavat vastapäivään.
+        const angle = hours => -hours * 360 / DIAL_HOURS;
+
+        function point(hours, radius) {
+            const a = angle(hours) * Math.PI / 180;
+            return [radius * Math.sin(a), -radius * Math.cos(a)].map(n => n.toFixed(1));
+        }
+
+        function drawScale() {
+            let marks = '';
+            for (let h = 0; h < DIAL_HOURS; h++) {
+                const [x1, y1] = point(h, 98);
+                const [x2, y2] = point(h, h % 6 ? 109 : 114);
+                marks += `<line class="tick${h % 6 ? '' : ' main'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />`;
+            }
+            for (const h of [0, 2, 4, 6, 9, 12, 15, 18, 21]) { // samat luvut kuin laitteessa
+                const [x, y] = point(h, 131);
+                marks += `<text x="${x}" y="${y}">${h}</text>`;
+            }
+            byId('scale').innerHTML = marks;
+            byId('heatArc').setAttribute('d', `M ${point(HEATING_HOURS, 104)} A 104 104 0 0 1 ${point(0, 104)}`);
+
+            // Nuoli näyttää, mihin suuntaan nuppia käännetään.
+            byId('turnArc').setAttribute('d', `M ${point(20.4, 120)} A 120 120 0 0 1 ${point(19, 120)}`);
+            byId('turnHead').setAttribute('transform', `translate(${point(18.9, 120)}) rotate(${angle(18.9) - 90})`);
+        }
+
+        function setText(id, text) {
+            if (byId(id).textContent !== text) byId(id).textContent = text;
+        }
+
+        function clock(date) {
+            return timeText(date.getHours() * 60 + date.getMinutes());
+        }
+
+        function update() {
+            const now = new Date();
+            const departure = nextDeparture(departureMinutes, now);
+            const hours = hoursToSet((departure - now) / HOUR);
+            const heatingStart = new Date(now.getTime() + (hours - HEATING_HOURS) * HOUR);
+            const heatingEnd = new Date(now.getTime() + hours * HOUR); // ajastin katkaisee virran
+            setText('setting', `Aseta ajastin kohtaan ${hours % DIAL_HOURS}`);
+            setText('heating', hours > HEATING_HOURS
+                ? `Lämmittää noin klo ${clock(heatingStart)}–${clock(heatingEnd)}`
+                : `Lämmitys alkaa heti, kesto ${hours * 60} min`);
+            byId('knob').setAttribute('transform', `rotate(${angle(hours)})`);
+            showWeather(heatingStart > now ? heatingStart : now, departure);
+        }
+
+        // Pakkastarkistus: auton oletetaan olevan samassa paikassa kuin puhelin.
+        const FORECAST_MAX_AGE = HOUR / 2;
+        const RETRY_DELAY = 60 * 1000; // ettei epäonnistunut haku tai lupakysely toistu heti
+        let forecast = null; // { fetched, hours: [{ time, temperature }] }
+        let weatherMessage = 'Haetaan säätä…';
+        let lastAttempt = 0;
+        let weatherLoading = false;
+
+        // Kylmin ennustettu lämpötila aikavälillä asteen kymmenesosina, tai null jos ennuste ei kata sitä.
+        function coldest(start, end) {
+            if (!forecast) return null;
+            const hours = forecast.hours.filter(h => h.time > start - HOUR && h.time < end.getTime() + HOUR);
+            const covered = hours.length && hours[0].time <= start && hours.at(-1).time >= end
+                && hours.every(h => Number.isFinite(h.temperature));
+            return covered ? Math.round(Math.min(...hours.map(h => h.temperature)) * 10) / 10 : null;
+        }
+
+        function showWeather(start, end) {
+            const temperature = weatherLoading ? null : coldest(start, end);
+            const mild = temperature !== null && temperature >= 0;
+            let text = weatherMessage;
+            if (temperature !== null) {
+                const degrees = `${temperature > 0 ? '+' : temperature < 0 ? '−' : ''}${String(Math.abs(temperature)).replace('.', ',')} °C`;
+                text = mild
+                    ? `Ei pakkasta (kylmimmillään ${degrees}). Lämmitystä ei tarvita.`
+                    : `Pakkasta ennen lähtöä, kylmimmillään ${degrees}`;
+            }
+            setText('weather', text);
+            byId('weather').classList.toggle('mild', mild);
+        }
+
+        function currentPosition() {
+            return new Promise((resolve, reject) => {
+                if (!navigator.geolocation) return reject(new Error('Sijaintia ei ole saatavilla'));
+                navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 15000, maximumAge: 10 * 60 * 1000 });
+            });
+        }
+
+        async function fetchForecast({ latitude, longitude }) {
+            // Kaksi desimaalia (noin kilometri) riittää säähän, tarkkaa sijaintia ei lähetetä.
+            const query = new URLSearchParams({
+                latitude: latitude.toFixed(2),
+                longitude: longitude.toFixed(2),
+                hourly: 'temperature_2m',
+                forecast_days: 3,
+                timeformat: 'unixtime'
+            });
+            const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal: AbortSignal.timeout(15000) });
+            if (!response.ok) throw new Error(`Sääpalvelu vastasi ${response.status}`);
+            const { hourly } = await response.json();
+            return {
+                fetched: Date.now(),
+                hours: hourly.time.map((time, i) => ({ time: time * 1000, temperature: hourly.temperature_2m[i] }))
+            };
+        }
+
+        async function checkWeather() {
+            if (weatherLoading) return;
+            weatherLoading = true;
+            lastAttempt = Date.now();
+            weatherMessage = 'Haetaan säätä…';
+            forecast = null; // vanha ennuste voi olla eri paikasta
+            update();
+            let result = 'Säätä ei saatu. Yritä uudelleen';
+            try {
+                const { coords } = await currentPosition();
+                forecast = await fetchForecast(coords);
+            } catch (error) {
+                console.warn('Sään haku epäonnistui:', error);
+                if (error.code === 1) {
+                    result = 'Sijaintilupa puuttuu. Yritä uudelleen';
+                } else if (error.code) {
+                    result = 'Sijaintia ei saatu. Yritä uudelleen';
+                }
+            } finally {
+                weatherLoading = false;
+                weatherMessage = result;
+                update();
+            }
+        }
+
+        function refreshWeather() {
+            const due = Date.now() - (forecast ? forecast.fetched + FORECAST_MAX_AGE : lastAttempt + RETRY_DELAY) > 0;
+            if (due && document.visibilityState === 'visible') checkWeather();
+        }
+
+        function timeText(minutes) {
+            return [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':');
+        }
+
+        // Ajat toistuvat vierityspinnassa monta kertaa, jotta rullaa voi pyörittää keskiyön yli.
+        // Kun rulla pysähtyy, se siirretään huomaamatta takaisin keskimmäiselle kierrokselle.
+        function buildWheel() {
+            wheel.innerHTML = '<div></div>'.repeat(LAPS * TIMES);
+            byId('drum').innerHTML = '<div class="face"></div>'.repeat(FACES);
+        }
+
+        function centerWheel() {
+            const top = ((LAPS - 1) / 2 * TIMES + departureMinutes / STEP_MINUTES) * ROW_HEIGHT;
+            if (Math.abs(wheel.scrollTop - top) > 1) wheel.scrollTop = top;
+        }
+
+        function drawDrum() {
+            const position = wheel.scrollTop / ROW_HEIGHT;
+            const first = Math.round(position) - (FACES - 1) / 2;
+            for (let row = first; row < first + FACES; row++) {
+                const face = byId('drum').children[(row + FACES) % FACES];
+                const text = timeText((row + TIMES) % TIMES * STEP_MINUTES);
+                if (face.textContent !== text) face.textContent = text;
+                face.style.transform =
+                    `translateZ(${-RADIUS}px) rotateX(${(position - row) * FACE_ANGLE}deg) translateZ(${RADIUS}px)`;
+            }
+        }
+
+        function describeWheel() {
+            wheel.setAttribute('aria-valuenow', departureMinutes);
+            wheel.setAttribute('aria-valuetext', timeText(departureMinutes));
+            byId('time').textContent = timeText(departureMinutes);
+        }
+
+        function turnWheel(rows) {
+            const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            wheel.scrollTo({
+                top: (Math.round(wheel.scrollTop / ROW_HEIGHT) + rows) * ROW_HEIGHT,
+                behavior: reducedMotion ? 'instant' : 'smooth'
+            });
+        }
+
+        const saved = Number(load('departureMinutes') ?? NaN);
+        // Aiemman version puolen tunnin ajat pyöristyvät alaspäin tasatuntiin.
+        if (saved >= 0 && saved < 24 * 60) departureMinutes = Math.floor(saved / STEP_MINUTES) * STEP_MINUTES;
+
+        let touching = false;
+        let settleTimer;
+
+        function settleSoon() {
+            clearTimeout(settleTimer);
+            settleTimer = setTimeout(() => {
+                if (touching) return;
+                save('departureMinutes', departureMinutes);
+                centerWheel();
+            }, 200);
+        }
+
+        wheel.addEventListener('scroll', () => {
+            drawDrum();
+            const minutes = Math.round(wheel.scrollTop / ROW_HEIGHT) % TIMES * STEP_MINUTES;
+            if (minutes !== departureMinutes) {
+                departureMinutes = minutes;
+                describeWheel();
+                update();
+            }
+            settleSoon();
+        });
+        wheel.addEventListener('touchstart', () => { touching = true; }, { passive: true });
+        for (const type of ['touchend', 'touchcancel']) {
+            wheel.addEventListener(type, event => {
+                touching = event.touches.length > 0;
+                settleSoon();
+            });
+        }
+        wheel.addEventListener('click', event => {
+            const box = wheel.getBoundingClientRect();
+            const offset = (event.clientY - box.top - box.height / 2) / RADIUS;
+            const tapAngle = Math.asin(Math.max(-1, Math.min(1, offset))) * 180 / Math.PI;
+            const rows = Math.round(tapAngle / FACE_ANGLE);
+            if (rows) turnWheel(rows);
+        });
+        wheel.addEventListener('keydown', event => {
+            const rows = { ArrowUp: -1, ArrowDown: 1, PageUp: -2, PageDown: 2 }[event.key];
+            if (!rows) return;
+            event.preventDefault();
+            turnWheel(rows);
+        });
+        byId('weather').addEventListener('click', checkWeather);
+        document.addEventListener('visibilitychange', () => {
+            update();
+            refreshWeather();
+        });
+        window.addEventListener('pageshow', update);
+        window.addEventListener('online', () => { if (!forecast) checkWeather(); });
+        setInterval(update, 10000);
+
+        buildWheel();
+        centerWheel();
+        drawDrum();
+        describeWheel();
+        drawScale();
+        update();
+        refreshWeather();
+
+        if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+            navigator.serviceWorker.register('/sw.js', { scope: '/autolammitys.html' })
+                .catch(error => console.warn('Offline-tuki ei käynnistynyt:', error));
+        }
+    </script>
+</body>
+
+</html>
