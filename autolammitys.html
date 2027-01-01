@@ -159,18 +159,19 @@
 
         /* Puhelin vaakasuunnassa: kellotaulu vasemmalle, rulla oikealle */
         @media (orientation: landscape) and (max-height: 560px) {
+            body { --top: max(8px, env(safe-area-inset-top)); --bottom: max(8px, env(safe-area-inset-bottom)); }
             main {
                 display: grid;
                 grid-template: "dial result" auto "dial controls" 1fr "weather controls" auto / 1fr 1fr;
                 align-items: center;
                 gap: 4px 24px;
                 max-width: 760px;
-                padding: 12px 20px;
+                padding: 6px 20px;
             }
             h1 { display: none; }
             #result { grid-area: result; }
             #controls { grid-area: controls; }
-            svg { grid-area: dial; max-height: calc(100dvh - var(--top) - var(--bottom) - 76px); margin: 0 auto; }
+            svg { grid-area: dial; max-height: calc(100dvh - var(--top) - var(--bottom) - 64px); margin: 0 auto; }
             #weather { grid-area: weather; margin: 0; }
         }
     </style>
