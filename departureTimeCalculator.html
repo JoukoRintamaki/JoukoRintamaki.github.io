@@ -304,7 +304,7 @@
             setText('setting', `Aseta ajastin kohtaan ${hours % DIAL_HOURS}`);
             setText('heating', hours > HEATING_HOURS
                 ? `Lämmittää noin klo ${clock(heatingStart)}–${clock(heatingEnd)}`
-                : `Lämmitys alkaa heti, kesto ${Math.ceil((departure - now) / 60000)} min`);
+                : `Lämmitys alkaa heti, kesto ${hours * 60} min`);
             byId('knob').setAttribute('transform', `rotate(${angle(hours)})`);
             showWeather(heatingStart > now ? heatingStart : now, departure);
         }
