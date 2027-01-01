@@ -1,4 +1,4 @@
-## Lähtöaikalaskuri
+## Autolämmityksen laskuri
 
 Kertoo, mihin kohtaan auton lämmityksen ajastin asetetaan, jotta auto on lämmin lähtiessä. Laskuri on tehty Siemensin autolämmityskotelolle 8MM0258, jossa on kahden tunnin lämmitysjakso.
 

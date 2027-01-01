@@ -1,7 +1,7 @@
 {
     "id": "/departureTimeCalculator.html",
-    "name": "Lähtöaikalaskuri",
-    "short_name": "Lähtöaika",
+    "name": "Autolämmityksen laskuri",
+    "short_name": "Autolämmitys",
     "description": "Kertoo, mihin kohtaan auton lämmityksen ajastin asetetaan.",
     "lang": "fi",
     "start_url": "/departureTimeCalculator.html",
