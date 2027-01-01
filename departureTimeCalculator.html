@@ -300,9 +300,10 @@
             const departure = nextDeparture(departureMinutes, now);
             const hours = hoursToSet((departure - now) / HOUR);
             const heatingStart = new Date(now.getTime() + (hours - HEATING_HOURS) * HOUR);
+            const heatingEnd = new Date(now.getTime() + hours * HOUR); // ajastin katkaisee virran
             setText('setting', `Aseta ajastin kohtaan ${hours % DIAL_HOURS}`);
             setText('heating', hours > HEATING_HOURS
-                ? `Lämmittää noin klo ${clock(heatingStart)}–${clock(departure)}`
+                ? `Lämmittää noin klo ${clock(heatingStart)}–${clock(heatingEnd)}`
                 : `Lämmitys alkaa heti, kesto ${Math.ceil((departure - now) / 60000)} min`);
             byId('knob').setAttribute('transform', `rotate(${angle(hours)})`);
             showWeather(heatingStart > now ? heatingStart : now, departure);
